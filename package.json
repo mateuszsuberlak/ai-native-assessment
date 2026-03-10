@@ -1,0 +1,26 @@
+{
+  "name": "ai-native-assessment",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "tsx watch src/mcp-server/index.ts",
+    "start": "tsx src/mcp-server/index.ts",
+    "build": "tsc --noEmit",
+    "test": "vitest run",
+    "test:skill": "vitest run tests/skill-validation.test.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.1",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  }
+}

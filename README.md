@@ -95,16 +95,19 @@ This section is important — it demonstrates your research process and technica
 
 ## AI Session Logs
 
-Export your AI assistant session logs and place them in `ai-logs/`. We accept:
-- Claude Code session exports (JSONL)
-- Cursor/Copilot chat exports
-- Screenshots of key AI interactions
-- Any format that shows your prompts and the AI's responses
+Export your **complete, unedited** AI assistant session logs and place them in `ai-logs/`. Do not cherry-pick interactions — we want the full session from start to finish.
 
-We're looking for:
-- How you steer the AI (specific, well-scoped prompts vs. vague requests)
-- How you handle incorrect AI suggestions (do you blindly accept or critically evaluate?)
-- Iteration patterns (do you refine, or accept first output?)
+Accepted formats:
+* Claude Code session exports (JSONL)
+* Cursor/Copilot chat exports (full export, not copy-pasted excerpts)
+* Screenshots covering the **entire** conversation thread
+
+Do not delete, truncate, or rearrange any messages. Submissions with clearly incomplete logs will be disqualified.
+
+We're evaluating:
+* How you steer the AI (specific, well-scoped prompts vs. vague requests)
+* How you handle incorrect AI suggestions (do you blindly accept or critically evaluate?)
+* Iteration patterns — including dead ends and how you recover from them
 
 ## Submission
 

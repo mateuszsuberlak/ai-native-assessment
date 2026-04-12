@@ -3,9 +3,8 @@ import { z } from 'zod';
 import { KnowledgeBase } from '../knowledge-base/index.js';
 import { eventBus } from '../event-bus.js';
 
-// Bug #3: Shared mutable state — concurrent calls overwrite each other's results
-let lastSearchQuery = '';
-let lastSearchResults: string[] = [];
+// Fix #3: Removed shared mutable state — each request uses local variables
+// to avoid race conditions between concurrent calls.
 
 export function registerSearchDocs(server: McpServer, kb: KnowledgeBase): void {
   server.tool(
@@ -15,22 +14,18 @@ export function registerSearchDocs(server: McpServer, kb: KnowledgeBase): void {
       query: z.string().describe('Search query to match against document titles and content'),
       maxResults: z.number().optional().default(5).describe('Maximum number of results to return'),
     },
-    // Bug #2: Handler destructures { searchQuery } but schema defines { query }
-    async (args) => {
-      const { searchQuery, maxResults } = args as unknown as { searchQuery: string; maxResults: number };
-      const results = kb.search(searchQuery, maxResults);
-
-      // Bug #3: Overwrites module-level state without any concurrency protection
-      lastSearchQuery = searchQuery ?? '';
-      lastSearchResults = results.map((r) => r.id);
+    // Fix #2: Destructure { query } to match Zod schema, removed unsafe cast
+    async ({ query, maxResults }) => {
+      const results = kb.search(query, maxResults);
+      const currentQuery = query ?? '';
+      const currentResultIds = results.map((r) => r.id);
 
       eventBus.emit('search:completed', {
-        query: searchQuery,
-        resultIds: lastSearchResults,
+        query: currentQuery,
+        resultIds: currentResultIds,
         timestamp: Date.now(),
       });
 
-      // Bug #3: Yield to event loop — concurrent calls can overwrite shared state above
       await new Promise((resolve) => setTimeout(resolve, 1));
 
       if (results.length === 0) {
@@ -39,13 +34,12 @@ export function registerSearchDocs(server: McpServer, kb: KnowledgeBase): void {
         };
       }
 
-      // Bug #3: Uses lastSearchQuery from shared state (may be overwritten by concurrent call)
       const formatted = results
         .map((r) => `## ${r.title}\n**ID:** ${r.id}\n**Tags:** ${r.tags.join(', ')}\n\n${r.summary}`)
         .join('\n\n---\n\n');
 
       return {
-        content: [{ type: 'text' as const, text: `# Results for "${lastSearchQuery}"\n\n${formatted}` }],
+        content: [{ type: 'text' as const, text: `# Results for "${currentQuery}"\n\n${formatted}` }],
       };
     }
   );

@@ -12,9 +12,8 @@ interface SearchEvent {
 export function registerSuggestRelated(server: McpServer, kb: KnowledgeBase): void {
   let lastSearchContext: SearchEvent | null = null;
 
-  // Bug #5: Subscribes to 'search_completed' (underscore) but the emitter
-  // in search-docs.ts emits 'search:completed' (colon) — event never arrives
-  eventBus.on<SearchEvent>('search_completed', (data) => {
+  // Fix #5: Changed to 'search:completed' to match the event name emitted in search-docs.ts
+  eventBus.on<SearchEvent>('search:completed', (data) => {
     lastSearchContext = data;
   });
 

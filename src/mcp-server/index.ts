@@ -1,11 +1,10 @@
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { createKnowledgeBaseServer } from './server.js';
 
-// Bug #1: This log() helper uses console.log, which writes to stdout.
-// In stdio MCP transport, stdout is the JSON-RPC channel — any non-protocol
-// output corrupts the message stream.
+// Fix #1: Changed console.log to console.error — in stdio MCP transport,
+// stdout is the JSON-RPC channel, so logs must go to stderr.
 function log(message: string): void {
-  console.log(`[knowledge-base] ${message}`);
+  console.error(`[knowledge-base] ${message}`);
 }
 
 async function main(): Promise<void> {

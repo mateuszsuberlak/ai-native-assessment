@@ -1,4 +1,5 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { McpError, ErrorCode } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { KnowledgeBase } from '../knowledge-base/index.js';
 
@@ -13,11 +14,8 @@ export function registerGetSummary(server: McpServer, kb: KnowledgeBase): void {
       try {
         const doc = kb.getDocument(docId);
         if (!doc) {
-          // Bug #4: Should throw McpError(ErrorCode.InvalidParams, ...) but instead
-          // swallows the error and returns empty content — AI sees success with no data
-          return {
-            content: [],
-          };
+          // Fix #4: Throw McpError so the AI client knows the document doesn't exist
+          throw new McpError(ErrorCode.InvalidParams, `Document not found: ${docId}`);
         }
 
         return {
@@ -28,11 +26,10 @@ export function registerGetSummary(server: McpServer, kb: KnowledgeBase): void {
             },
           ],
         };
-      } catch {
-        // Bug #4 continued: Catch-all also swallows errors into empty content
-        return {
-          content: [],
-        };
+      } catch (error) {
+        // Fix #4: Re-throw McpError, wrap unexpected errors as InternalError
+        if (error instanceof McpError) throw error;
+        throw new McpError(ErrorCode.InternalError, `Failed to retrieve document: ${docId}`);
       }
     }
   );

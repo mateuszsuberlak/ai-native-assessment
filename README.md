@@ -146,4 +146,40 @@ We're evaluating:
 
 ## Research & Decisions
 
-<!-- Candidate: Add your 3+ research decisions below -->
+### Decision 1: Hook lifecycle — PreToolUse + PostToolUse
+
+The constraints say to choose a lifecycle event, but after reading `docs/CONSTRAINTS.md` I realized one isn't enough. I need two things: validation BEFORE the tool runs and logging AFTER. Can't do both in one hook.
+
+PreToolUse (`src/hooks/pre-tool-use.ts`) — input validation. I went back and forth on soft gate (warn + allow) vs hard gate (block). Settled on: soft by default, hard only where continuing is pointless. Empty query → hard block (line 34), because `kb.search('')` returns `[]` anyway — why waste the cycle. Path traversal `../` → hard block (line 40, 61) — security, no discussion. Short query 1-3 chars → soft warn (line 46) — someone might search "mcp" which is 3 chars and there are results for it.
+
+PostToolUse (`src/hooks/post-tool-use.ts`) — logging. Considered Notification instead, but Notification is fire-and-forget with no access to the tool result. I need to log status (OK/ERROR) and content count — that requires `result.content` and `result.isError`.
+
+Scale at 200+ docs — doesn't concern me in the hook. All checks are string operations on input (`.includes('../')`, `.trim().length`) — O(1), I never touch documents. Caching, indexing, pagination — that's `KnowledgeBase` responsibility in the tool, not the hook. Content policy via external API I rejected — constraints say "users expect near-instant responses" and an API call adds 100-500ms latency.
+
+Sources: `docs/CONSTRAINTS.md`, MCP SDK lifecycle events docs
+
+### Decision 2: Frontend — MockMcpClient with interface instead of HTTP proxy
+
+Started with the question: how does a browser talk to an MCP server that runs on stdio? Three options: HTTP proxy, SSE bridge, mock. Chose mock with one condition — the `McpClient` interface (`src/frontend/src/types.ts:32-36`) must be identical for mock and real implementation.
+
+Why not proxy: I'd need to set up Express, configure CORS, write HTTP-level error handling, handle timeouts — a lot of infrastructure code that says nothing about frontend architecture. The assessment weighs frontend at 10%, I didn't want to spend half my time on plumbing.
+
+The mock (`src/frontend/src/mcp/client.ts`) uses real data from the knowledge base — I pulled titles, tags, summaries and content snippets from all 7 `.md` files. `searchDocs` filters by `title`, `content` and `tags` just like the real `kb.search()`. `suggestRelated` tracks `lastSearchResultIds` and excludes them — same behavior as the real tool with the event bus.
+
+Key thing: real MCP tools return markdown strings in `{ content: [{ type: 'text', text: '## Title\n...' }] }`. The mock returns typed objects directly. Left a comment in `client.ts:11-14` that in production the proxy layer would parse markdown from MCP responses into these objects. Components don't care — they get `SearchResult[]` either way.
+
+The `delay(150)` and `delay(100)` in the mock aren't decoration — without them `useMcpTrace` would show `0ms` duration and the trace panel would look unrealistic.
+
+Sources: MCP SDK transport docs, original TODO comment in `src/frontend/src/App.tsx`
+
+### Decision 3: Path traversal validation in hook instead of Zod schema
+
+When designing the PreToolUse hook, I asked myself: why not just do this in Zod? I could add `query: z.string().refine(q => !q.includes('../'))` in `search-docs.ts:15` and get the same result.
+
+Went with the hook for a few reasons. Zod schema in the tool is format validation — "is query a string, is maxResults a number". Path traversal is security validation — different layer, different responsibility. Mixing them in one `.refine()` next to `.describe()` and `.default()` is messy.
+
+Second reason: I have 3 tools. `search_docs` takes `query`, `get_summary` takes `docId` — both should reject `../`. In the hook (`pre-tool-use.ts`) I have this in two functions — `validateSearchDocs` (line 30) and `validateGetSummary` (line 52). If I did it in Zod, I'd need to remember `.refine()` in every new tool. The hook is centralized.
+
+The tradeoff I'm aware of: hooks can be bypassed — someone could call the tool directly without the hook. Zod schema is baked into the handler, can't skip it. In production I'd do both — hook as first line of defense (logs the security event), Zod `.refine()` as fallback. For the assessment — the hook is enough and better shows the architecture.
+
+Sources: `docs/CONSTRAINTS.md` — "What you validate in the hook vs. in the tool itself", Zod docs `.refine()`, OWASP path traversal
